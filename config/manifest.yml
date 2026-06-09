@@ -1,0 +1,5 @@
+# dsmanifest defaults, read by dsm_config_get.
+algorithm: sha256
+output: manifest.json
+include: "*.csv"
+sort: path
