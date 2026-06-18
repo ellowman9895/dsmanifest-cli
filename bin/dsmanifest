@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# dsmanifest - hash dataset shards and write a reproducible JSON manifest.
+
+set -u
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+# shellcheck source=../lib/manifest.sh
+. "$SCRIPT_DIR/../lib/manifest.sh"
+
+usage() {
+  cat <<'USAGE'
+usage: dsmanifest [options]
+
+  --root DIR      dataset directory to scan (default: .)
+  --config FILE   YAML defaults file (default: config/manifest.yml)
+  --output FILE   manifest path (default: manifest.json)
+  --algo NAME     sha256, sha1 or md5 (default: sha256)
+  --dry-run       print the manifest instead of writing it
+  -h, --help      show this message
+USAGE
+}
+
+root="."
+config="config/manifest.yml"
+output=""
+algo=""
+dry_run=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --root)
+      [ "$#" -ge 2 ] || dsm_die "--root requires a value"
+      root="$2"
+      shift 2
+      ;;
+    --config)
+      [ "$#" -ge 2 ] || dsm_die "--config requires a value"
+      config="$2"
+      shift 2
+      ;;
+    --output)
+      [ "$#" -ge 2 ] || dsm_die "--output requires a value"
+      output="$2"
+      shift 2
+      ;;
+    --algo)
+      [ "$#" -ge 2 ] || dsm_die "--algo requires a value"
+      algo="$2"
+      shift 2
+      ;;
+    --dry-run)
+      dry_run=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      dsm_die "unknown option: $1"
+      ;;
+  esac
+done
+
+[ -n "$algo" ] || algo=$(dsm_config_get "$config" algorithm sha256)
+[ -n "$output" ] || output=$(dsm_config_get "$config" output manifest.json)
+include=$(dsm_config_get "$config" include "*.csv")
+
+dsm_supported_algo "$algo" || dsm_die "unsupported algorithm: $algo"
+[ -d "$root" ] || dsm_die "dataset root not found: $root"
+
+files=$(dsm_collect "$root" "$include")
+[ -n "$files" ] || dsm_die "no shards matching $include under $root"
+
+manifest=$(printf '%s\n' "$files" | dsm_emit_manifest "$root" "$algo")
+
+if [ "$dry_run" -eq 1 ]; then
+  printf '%s' "$manifest"
+  exit 0
+fi
+
+printf '%s' "$manifest" > "$output" || dsm_die "cannot write $output"
+printf 'wrote %s (%s shards)\n' "$output" "$(printf '%s' "$manifest" | grep -c '"path"')" >&2
