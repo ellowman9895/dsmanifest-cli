@@ -7,5 +7,6 @@ experiment can be replayed against an exact byte-for-byte snapshot.
 bin/dsmanifest --root ./data --config config/manifest.yml
 ```
 
-Digests default to sha256 and are read from a small YAML config file. Run the
-checks with `bash tests/run_tests.sh`.
+Digests default to sha256 and are read from a small YAML config file. Pass
+`--dry-run` to print the manifest without writing it. Run the checks with
+`bash tests/run_tests.sh`.
